@@ -2,7 +2,7 @@
 // - Archivos propios y librerías (vendor/): se guardan al instalar y se sirven desde la caché si no hay red.
 // - index.html: primero intenta la red (para recibir actualizaciones) y, si no hay internet, usa la última copia guardada.
 // - Los datos de ventas NO están aquí: viven en el localStorage del dispositivo.
-const CACHE = 'dcbeer-v5';
+const CACHE = 'dcbeer-v6';
 const ASSETS = ['./', './index.html', './vendor/chart.umd.min.js', './vendor/xlsx.full.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

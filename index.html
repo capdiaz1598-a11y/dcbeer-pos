@@ -568,7 +568,7 @@ if('serviceWorker' in navigator){
           </div>
           <div class="card" style="border-color:rgba(74,143,196,.35);background:rgba(74,143,196,.05)">
             <div class="cfg-sec-title" style="color:#6aa9d9;border-color:rgba(74,143,196,.35)">Conectar con Gastos</div>
-            <p style="font-size:11px;color:var(--text2);margin-bottom:10px">Envía a la app <b>DC BEER · Gastos</b> el total de ventas de cada día para comparar ventas contra gastos por mes. Solo viaja el resumen del día (ventas, recargo, ganancia y número de ventas).</p>
+            <p style="font-size:11px;color:var(--text2);margin-bottom:10px">Envía a la app <b>DC BEER · Gastos</b> el total de ventas de cada día para comparar ventas contra gastos por mes. Solo viaja el resumen del día (ventas, recargo, ganancia, número de ventas, productos vendidos e inventario).</p>
             <div id="sync-estado" style="font-size:12px;color:var(--text);margin-bottom:8px"></div>
             <div id="sync-error" style="display:none;font-size:12px;color:var(--red-light);margin-bottom:8px"></div>
             <div id="sync-login">
@@ -1091,7 +1091,7 @@ function save(){ localStorage.setItem('dcbeer_v4',JSON.stringify(S)); try{ _sync
 
 // ════════════════════════════════════════
 // SINCRONIZACIÓN CON "DC BEER · GASTOS"
-// Publica un resumen de ventas por día (nunca los productos ni las mesas) en el
+// Publica un resumen de ventas por día y por producto (nunca las mesas) en el
 // Firebase de la app de Gastos, en el nodo ventas/AAAA-MM-DD. Así la app de Gastos
 // puede comparar ventas contra gastos por mes. Todo va envuelto en try/catch:
 // si algo falla, el POS sigue vendiendo normal.
@@ -1143,12 +1143,48 @@ function _resumenVentasPorDia(){
   Object.values(dias).forEach(d=>{ d.total=Math.round(d.total); d.base=Math.round(d.base); d.recargo=Math.round(d.recargo); d.ganancia=Math.round(d.ganancia); });
   return dias;
 }
+// Agrega a cada día lo vendido por producto {n:nombre, c:cantidad, v:valor, g:ganancia estimada}
+// y, en el día más reciente, la lista de lo que hay en inventario (para saber qué no se está vendiendo).
+// La ganancia por producto se estima con los costos actuales; si el producto ya no existe se omite.
+function _gananciaEstimada(it){
+  const nom=String(it.nombre||'');
+  if(it.tipo==='barril'){ const b=S.barriles[it.barrilIdx]; if(!b||!nom.startsWith(b.nombre)||!costoPorMl(b)) return null; }
+  else if(it.tipo==='lata'){ const l=S.latas[it.lataIdx]; if(!l||l.nombre!==nom) return null; }
+  else if(it.tipo==='snack'){ const s=S.snacks[it.snackIdx]; if(!s||s.nombre!==nom) return null; }
+  else return null;
+  const g=gananciaItem(it); return isFinite(g)?g:null;
+}
+function _agregarProductos(dias){
+  const porDia={};
+  const todas=(S.historial||[]).flatMap(h=>h.ventas||[]).concat(S.ventas||[]);
+  todas.forEach(v=>{
+    const iso=_fechaISO(v.fecha); if(!iso||!dias[iso]) return;
+    const m=porDia[iso]||(porDia[iso]={});
+    (v.items||[]).forEach(it=>{
+      let n=String(it.nombre||'Sin nombre').trim();
+      if(it.tipo==='cata') n=n.split(' (')[0].replace(' 🕐','').trim();
+      const p=m[n]||(m[n]={n,c:0,v:0,g:0,sinG:false});
+      const q=+it.qty||0; p.c+=q; p.v+=(+it.precio||0)*q;
+      let g=null; try{ g=_gananciaEstimada(it); }catch(e){}
+      if(g===null) p.sinG=true; else p.g+=g;
+    });
+  });
+  Object.keys(porDia).forEach(iso=>{
+    dias[iso].productos=Object.values(porDia[iso]).map(p=>{ const o={n:p.n,c:p.c,v:Math.round(p.v)}; if(!p.sinG) o.g=Math.round(p.g); return o; });
+  });
+  const ultimo=Object.keys(dias).sort().pop();
+  if(ultimo) dias[ultimo].catalogo=[]
+    .concat((S.barriles||[]).map(b=>({n:b.nombre,t:'barril',s:Math.round((+b.litros||0)*10)/10})))
+    .concat((S.latas||[]).map(l=>({n:l.nombre,t:'lata',s:+l.stock||0})))
+    .concat((S.snacks||[]).map(s=>({n:s.nombre,t:'snack',s:+s.stock||0})));
+}
 // Devuelve {ok, dias} o {ok:false, motivo}
 async function _syncVentas(forzar){
   try{
     const fb=await _fbCargar();
     if(!fb.auth.currentUser){ _syncError='Falta iniciar sesión'; return {ok:false,motivo:'sin-sesion'}; }
     const dias=_resumenVentasPorDia();
+    try{ _agregarProductos(dias); }catch(e){ console.error(e); }
     const claves=Object.keys(dias);
     if(!claves.length){ _syncError=''; return {ok:true,dias:0}; }
     const hash=JSON.stringify(dias);
