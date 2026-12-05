@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Stock DC BEER</title>
+<style>
+body{margin:0;background:#111;color:#f3efe6;font-family:system-ui,sans-serif;padding:16px;max-width:520px;margin:auto}
+h1{color:#e0a52e;font-size:22px;margin:4px 0 12px}h2{font-size:15px;color:#e0a52e;margin:20px 0 4px}
+input,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;margin-top:8px;background:#1d1d1d;color:inherit}
+button{background:#e0a52e;color:#111;font-weight:700;border:0}button.sec{background:#2a2a2a;color:#f3efe6}
+.f{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #2a2a2a}
+.bajo{color:#ff7b6b;font-weight:700}#msg{margin:12px 0;font-size:14px;line-height:1.4}[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Stock DC BEER</h1>
+<form id="login" hidden>
+  <input id="email" type="email" placeholder="Correo de «Conectar con Gastos»" autocomplete="username" required>
+  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+  <button>Entrar</button>
+</form>
+<div id="msg">Cargando…</div>
+<div id="panel" hidden>
+  <div id="lista"></div>
+  <button id="copiar">Copiar stock</button>
+  <button id="actualizar" class="sec">Actualizar</button>
+  <button id="salir" class="sec">Cerrar sesión</button>
+</div>
+<script type="module">
+// Solo lectura: esta página nunca escribe en Firebase ni en los datos del POS.
+const CFG={apiKey:'AIzaSyDil0xY3SGibP3-x8-nD3Kg1zEl08obnXg',authDomain:'dcbeer-gastos.firebaseapp.com',databaseURL:'https://dcbeer-gastos-default-rtdb.firebaseio.com',projectId:'dcbeer-gastos',appId:'1:321858031815:web:21796e7c5e2195ada82ee2'};
+const $=id=>document.getElementById(id);
+let texto='';
+function pintar(reg){
+  const S=JSON.parse(reg.datos), num=v=>Math.round((+v||0)*10)/10;
+  const cab='Último respaldo: '+(reg.fechaLegible||new Date(reg.fecha).toLocaleString('es-CO'));
+  texto='STOCK DC BEER\n'+cab+'\n';
+  const lista=$('lista'); lista.textContent='';
+  const grupo=(titulo,items,filas)=>{
+    const h=document.createElement('h2'); h.textContent=titulo; lista.append(h); texto+='\n'+titulo+'\n';
+    (items||[]).forEach(p=>{
+      const [valor,bajo]=filas(p);
+      const d=document.createElement('div'); d.className='f';
+      const a=document.createElement('span'); a.textContent=p.nombre;
+      const b=document.createElement('span'); b.textContent=valor; if(bajo) b.className='bajo';
+      d.append(a,b); lista.append(d); texto+='- '+p.nombre+': '+valor+(bajo?' (BAJO)':'')+'\n';
+    });
+    if(!(items||[]).length){ const d=document.createElement('div'); d.className='f'; d.textContent='Sin productos'; lista.append(d); }
+  };
+  grupo('Barriles',S.barriles,b=>[num(b.litros)+' de '+num(b.litrosMax)+' L',num(b.litros)<=3]);
+  const uds=p=>[num(p.stock)+(p.stockMax?' de '+num(p.stockMax):'')+' und',num(p.stock)<=0];
+  grupo('Latas',S.latas,uds);
+  grupo('Snacks',S.snacks,uds);
+  $('msg').textContent=cab+'. Lo vendido o ingresado después no aparece.';
+  $('panel').hidden=false;
+}
+try{
+  const B='https://www.gstatic.com/firebasejs/10.14.1/';
+  const [a,au,d]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-database.js')]);
+  const app=a.initializeApp(CFG,'dcbeer-stock'), auth=au.getAuth(app), db=d.getDatabase(app);
+  const leer=async()=>{
+    $('msg').textContent='Leyendo respaldo…';
+    try{
+      const reg=(await d.get(d.ref(db,'respaldos_pos/ultimo'))).val();
+      if(!reg||!reg.datos){ $('msg').textContent='Todavía no hay respaldo en la nube.'; return; }
+      pintar(reg);
+    }catch(e){ $('panel').hidden=false; $('msg').textContent='No se pudo leer el respaldo: '+(e.code||e.message); }
+  };
+  au.onAuthStateChanged(auth,u=>{
+    $('login').hidden=!!u;
+    if(u) leer(); else { $('panel').hidden=true; $('lista').textContent=''; texto=''; $('msg').textContent=''; }
+  });
+  $('login').onsubmit=async e=>{
+    e.preventDefault(); $('msg').textContent='Entrando…';
+    try{ await au.signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value); $('pass').value=''; }
+    catch(err){ $('msg').textContent='No se pudo entrar. Revisa correo, contraseña e internet.'; }
+  };
+  $('actualizar').onclick=leer;
+  $('salir').onclick=()=>au.signOut(auth);
+  $('copiar').onclick=async()=>{ try{ await navigator.clipboard.writeText(texto); $('copiar').textContent='Copiado ✓'; }catch(e){ prompt('Copia el texto:',texto); } };
+}catch(e){ $('msg').textContent='No se pudo cargar. Revisa tu internet.'; }
+</script>
+</body>
+</html>
