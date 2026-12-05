@@ -5,17 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Stock DC BEER</title>
+<meta name="theme-color" content="#1A0A05">
+<link rel="manifest" href="stock.webmanifest">
+<link rel="icon" href="stock-icons/icon-192.png">
+<link rel="apple-touch-icon" href="stock-icons/apple-touch-icon.png">
 <style>
-body{margin:0;background:#111;color:#f3efe6;font-family:system-ui,sans-serif;padding:16px;max-width:520px;margin:auto}
-h1{color:#e0a52e;font-size:22px;margin:4px 0 12px}h2{font-size:15px;color:#e0a52e;margin:20px 0 4px}
-input,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;margin-top:8px;background:#1d1d1d;color:inherit}
-button{background:#e0a52e;color:#111;font-weight:700;border:0}button.sec{background:#2a2a2a;color:#f3efe6}
-.f{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #2a2a2a}
+body{margin:0;background:#1A0A05;color:#F2E4A8;font-family:system-ui,sans-serif;padding:16px;max-width:520px;margin:auto}
+h1{color:#C4893A;font-size:22px;margin:4px 0 12px}h2{font-size:15px;color:#C4893A;margin:20px 0 4px}
+input,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;margin-top:8px;background:#3D1A0E;color:inherit}
+button{background:#C4893A;color:#1A0A05;font-weight:700;border:0}button.sec{background:#3D1A0E;color:#F2E4A8}
+.f{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #3D1A0E}
 .bajo{color:#ff7b6b;font-weight:700}#msg{margin:12px 0;font-size:14px;line-height:1.4}[hidden]{display:none}
 </style>
 </head>
 <body>
-<h1>Stock DC BEER</h1>
+<h1><img src="stock-icons/icon-192.png" alt="" width="40" height="40" style="vertical-align:middle;border-radius:8px;margin-right:8px">Stock DC BEER</h1>
 <form id="login" hidden>
   <input id="email" type="email" placeholder="Correo de «Conectar con Gastos»" autocomplete="username" required>
   <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required>
@@ -40,17 +44,18 @@ function pintar(reg){
   const lista=$('lista'); lista.textContent='';
   const grupo=(titulo,items,filas)=>{
     const h=document.createElement('h2'); h.textContent=titulo; lista.append(h); texto+='\n'+titulo+'\n';
-    (items||[]).forEach(p=>{
+    const hay=(items||[]).filter(p=>num(titulo==='Barriles'?p.litros:p.stock)>0);
+    hay.forEach(p=>{
       const [valor,bajo]=filas(p);
       const d=document.createElement('div'); d.className='f';
       const a=document.createElement('span'); a.textContent=p.nombre;
       const b=document.createElement('span'); b.textContent=valor; if(bajo) b.className='bajo';
       d.append(a,b); lista.append(d); texto+='- '+p.nombre+': '+valor+(bajo?' (BAJO)':'')+'\n';
     });
-    if(!(items||[]).length){ const d=document.createElement('div'); d.className='f'; d.textContent='Sin productos'; lista.append(d); }
+    if(!hay.length){ const d=document.createElement('div'); d.className='f'; d.textContent='Nada con existencias'; texto+='- Nada con existencias\n'; lista.append(d); }
   };
   grupo('Barriles',S.barriles,b=>[num(b.litros)+' de '+num(b.litrosMax)+' L',num(b.litros)<=3]);
-  const uds=p=>[num(p.stock)+(p.stockMax?' de '+num(p.stockMax):'')+' und',num(p.stock)<=0];
+  const uds=p=>[num(p.stock)+(p.stockMax?' de '+num(p.stockMax):'')+' und',false];
   grupo('Latas',S.latas,uds);
   grupo('Snacks',S.snacks,uds);
   $('msg').textContent=cab+'. Lo vendido o ingresado después no aparece.';
@@ -78,6 +83,7 @@ try{
     catch(err){ $('msg').textContent='No se pudo entrar. Revisa correo, contraseña e internet.'; }
   };
   $('actualizar').onclick=leer;
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&auth.currentUser) leer(); });
   $('salir').onclick=()=>au.signOut(auth);
   $('copiar').onclick=async()=>{ try{ await navigator.clipboard.writeText(texto); $('copiar').textContent='Copiado ✓'; }catch(e){ prompt('Copia el texto:',texto); } };
 }catch(e){ $('msg').textContent='No se pudo cargar. Revisa tu internet.'; }
