@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Stock DC BEER</title>
 <meta name="theme-color" content="#1A0A05">
-<link rel="manifest" href="stock.webmanifest">
+<link rel="manifest" href="stock.webmanifest?v=2">
 <link rel="icon" href="stock-icons/stock-icon-192.png">
 <link rel="apple-touch-icon" href="stock-icons/stock-apple-touch-icon.png">
 <style>
@@ -32,6 +32,7 @@ button{background:#C4893A;color:#1A0A05;font-weight:700;border:0}button.sec{back
   <button id="actualizar" class="sec">Actualizar</button>
   <button id="salir" class="sec">Cerrar sesión</button>
 </div>
+<script>if(navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});</script>
 <script type="module">
 // Solo lectura: esta página nunca escribe en Firebase ni en los datos del POS.
 const CFG={apiKey:'AIzaSyDil0xY3SGibP3-x8-nD3Kg1zEl08obnXg',authDomain:'dcbeer-gastos.firebaseapp.com',databaseURL:'https://dcbeer-gastos-default-rtdb.firebaseio.com',projectId:'dcbeer-gastos',appId:'1:321858031815:web:21796e7c5e2195ada82ee2'};
