@@ -55,7 +55,7 @@ function pintar(reg){
     });
     if(!hay.length){ const d=document.createElement('div'); d.className='f'; d.textContent='Nada con existencias'; texto+='- Nada con existencias\n'; lista.append(d); }
   };
-  grupo('Barriles',S.barriles,b=>[num(b.litros)+' de '+num(b.litrosMax)+' L',num(b.litros)<=3]);
+  grupo('Barriles',S.barriles,b=>[num(b.litros)+' de '+num(b.litrosMax)+' L',num(b.litros)<=(+(S.config&&S.config.alertaBarrilL)||7)]);
   const uds=p=>[num(p.stock)+(p.stockMax?' de '+num(p.stockMax):'')+' und',false];
   grupo('Latas',S.latas,uds);
   grupo('Snacks',S.snacks,uds);
