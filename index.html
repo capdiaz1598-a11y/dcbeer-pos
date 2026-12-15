@@ -1537,10 +1537,10 @@ function _pintasRestantes(b){
   const pres=getPresArray(b)||[]; const pinta=pres.find(x=>/pinta/i.test(x.nombre))||pres[0];
   const ml=(pinta&&pinta.ml)||590; return Math.floor(b.litros*1000/ml);
 }
-function _barrilesBajos(){ const u=_umbralBarril(); return S.barriles.filter(b=>b.litros<=u); }
+function _barrilesBajos(){ const u=_umbralBarril(); return _bVivos().filter(b=>b.litros<=u); }
 function renderAlertaBarriles(){
   const u=_umbralBarril();
-  const conCerveza=S.barriles.filter(b=>b.litros>0.05).sort((a,b)=>a.litros-b.litros);
+  const conCerveza=_bVivos().filter(b=>b.litros>0.05).sort((a,b)=>a.litros-b.litros);
   const caja=(lista,enDash)=>{
     if(!lista.length) return '';
     const hayBajo=lista.some(b=>b.litros<=u);
@@ -1582,8 +1582,8 @@ function renderAlertaStock(){
     if(p<=10) criticos.push(txt);
     else if(p<=30) advertencia.push(txt);
   };
-  S.latas.forEach(l=>evaluar(l.nombre, l.stock, l.stockMax, 'u'));
-  S.snacks.forEach(sn=>evaluar(sn.nombre, sn.stock, sn.stockMax, 'u'));
+  _latasVivas().forEach(l=>evaluar(l.nombre, l.stock, l.stockMax, 'u'));
+  _snacksVivos().forEach(sn=>evaluar(sn.nombre, sn.stock, sn.stockMax, 'u'));
 
   if(criticos.length===0 && advertencia.length===0){ cont.innerHTML=''; return; }
 
@@ -2180,16 +2180,17 @@ function toggleBarril(bi){
 function _lineaAgotados(nombres){ return nombres.length?`<div class="agotados-line"><b>Agotados</b>${nombres.join(' · ')}</div>`:''; }
 function rComandaProds(){
   try{ renderAlertaBarriles(); }catch(e){}
+  const BV=_bVivos(), LV=_latasVivas(), SV=_snacksVivos();
   let bh='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l1.5 8L17 20H7l-1.5-8z"/><line x1="5.7" y1="8.5" x2="18.3" y2="8.5"/><line x1="5.7" y1="15.5" x2="18.3" y2="15.5"/></svg>Barril</div>';
-  if(S.barriles.length===0) bh+='<p style="color:var(--text2);font-size:12px">Sin barriles. Agrega en Config.</p>';
-  const _agoB=S.barriles.filter(b=>b.litros<=0).map(b=>b.nombre);
-  S.barriles.forEach((b,bi)=>{
+  if(BV.length===0) bh+='<p style="color:var(--text2);font-size:12px">Sin barriles. Agrega en Config.</p>';
+  const _agoB=BV.filter(b=>b.litros<=0).map(b=>b.nombre);
+  BV.forEach((b,bi)=>{
     if(b.litros<=0) return; // los agotados van al final, en una sola línea
     const ago=false;
     const pres=getPresArray(b);
     bh+=`<div style="margin-bottom:6px">
       <button class="prod-btn${ago?' agotado':''}" onclick="${ago?'void(0)':'toggleBarril('+bi+')'}" style="font-weight:700">
-        <span>${b.nombre} <span style="font-size:10px;${b.litros<=_umbralBarril()?'color:var(--red-light);font-weight:800':'color:var(--text3)'}">${b.litros<=_umbralBarril()?'¡Solo quedan ':''}${b.litros.toFixed(1)}L${b.litros<=_umbralBarril()?'!':' disponibles'}</span></span>
+        <span>${b.nombre} <span id="bl-${bi}">${_etiquetaBarril(b)}</span></span>
         <span style="display:flex;align-items:center;gap:8px"><span style="font-size:10px;color:var(--text2)">${ago?'AGOTADO':'Seleccionar ▶'}</span><span id="barril-arrow-${bi}" style="color:var(--oro);font-size:11px"></span></span>
       </button>
       <div id="pres-${bi}" style="display:none" class="pres-grid">
@@ -2204,7 +2205,7 @@ function rComandaProds(){
   document.getElementById('prod-barriles').innerHTML=`<div class="prod-sec">${bh}</div>`;
 
   // ── CATAS ──
-  const barrilesParaCata=S.barriles.filter(b=>b.litros>0);
+  const barrilesParaCata=BV.filter(b=>b.litros>0);
   let cath='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px">🍻 Catas</div>';
   if(barrilesParaCata.length>=3){
     cath+=`<button class="prod-btn" onclick="abrirCata()" style="background:rgba(200,170,106,.10);border:1px solid var(--oro);font-weight:700">
@@ -2218,7 +2219,7 @@ function rComandaProds(){
 
   // ── CÓCTELES ──
   let coch='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px">🍹 Cócteles</div>';
-  const hayBase=S.barriles.some(b=>b.litros>0)||S.latas.some(l=>l.stock>0);
+  const hayBase=BV.some(b=>b.litros>0)||LV.some(l=>l.stock>0);
   coch+=`<button class="prod-btn${hayBase?'':' agotado'}" onclick="${hayBase?'abrirRadler()':'void(0)'}" style="${hayBase?'background:rgba(200,170,106,.07);border:1px solid rgba(200,170,106,.3)':''}">
     <span>Radler Alemán <span style="font-size:10px;color:var(--text2)">290ml cerveza + toronja</span></span>
     <span class="precio">${fmt(15000)}</span>
@@ -2227,19 +2228,19 @@ function rComandaProds(){
 
   // ── LATAS ──
   let lh='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8l1 4-1 13H8L7 7z"/><line x1="7.3" y1="7" x2="16.7" y2="7"/></svg>Latas</div>';
-  lh+=S.latas.map((l,li)=>{ if(l.stock<=0) return ''; return `<button class="prod-btn" onclick="addL(${li})">${l.nombre}<span class="precio">${fmt(l.precio)}</span></button>`; }).join('')||(S.latas.length?'':'<p style="color:var(--text2);font-size:12px">Sin latas.</p>');
-  lh+=_lineaAgotados(S.latas.filter(l=>l.stock<=0).map(l=>l.nombre));
+  lh+=LV.map((l,li)=>{ if(l.stock<=0) return ''; return `<button class="prod-btn" onclick="addL(${li})">${l.nombre}<span class="precio">${fmt(l.precio)}</span></button>`; }).join('')||(LV.length?'':'<p style="color:var(--text2);font-size:12px">Sin latas.</p>');
+  lh+=_lineaAgotados(LV.filter(l=>l.stock<=0).map(l=>l.nombre));
   document.getElementById('prod-latas').innerHTML=`<div class="prod-sec">${lh}</div>`;
 
   // ── SNACKS ──
   let sh='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 12 4l7 5-2 11H7z"/><line x1="9" y1="11" x2="9" y2="17"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="15" y1="11" x2="15" y2="17"/></svg>Snacks</div>';
-  sh+=S.snacks.map((sn,si)=>{ if(sn.stock<=0) return ''; return `<button class="prod-btn" onclick="addSn(${si})">${sn.nombre}<span class="precio">${fmt(sn.precio)}</span></button>`; }).join('')||(S.snacks.length?'':'<p style="color:var(--text2);font-size:12px">Sin snacks.</p>');
-  sh+=_lineaAgotados(S.snacks.filter(sn=>sn.stock<=0).map(sn=>sn.nombre));
+  sh+=SV.map((sn,si)=>{ if(sn.stock<=0) return ''; return `<button class="prod-btn" onclick="addSn(${si})">${sn.nombre}<span class="precio">${fmt(sn.precio)}</span></button>`; }).join('')||(SV.length?'':'<p style="color:var(--text2);font-size:12px">Sin snacks.</p>');
+  sh+=_lineaAgotados(SV.filter(sn=>sn.stock<=0).map(sn=>sn.nombre));
   document.getElementById('prod-snacks').innerHTML=`<div class="prod-sec">${sh}</div>`;
 }
-function addB(bi,pi){ const b=S.barriles[bi]; const pres=getPresArray(b); const pr=pres[pi]; if(!pr) return; const m=S.mesas[curMesa]; const key='b_'+bi+'_'+pi; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:b.nombre+' '+pr.nombre,precio:pr.precio,precioOriginal:pr.precio,qty:1,tipo:'barril',barrilIdx:bi,ml:pr.ml,presentacion:pr.nombre,presIdx:pi}); save(); _aplicarPromociones(m); rComandaItems(); }
-function addL(li){ const l=S.latas[li]; const m=S.mesas[curMesa]; const key='l_'+li; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:l.nombre,precio:l.precio,precioOriginal:l.precio,qty:1,tipo:'lata',lataIdx:li}); save(); _aplicarPromociones(m); rComandaItems(); }
-function addSn(si){ const sn=S.snacks[si]; const m=S.mesas[curMesa]; const key='sn_'+si; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:sn.nombre,precio:sn.precio,precioOriginal:sn.precio,qty:1,tipo:'snack',snackIdx:si}); save(); _aplicarPromociones(m); rComandaItems(); }
+function addB(bi,pi){ const b=S.barriles[bi]; if(_bVivos()[bi]&&_bVivos()[bi].litros<=0){ toast('Agotado: ya no queda '+b.nombre+' libre (hay en mesas)'); return; } const _ba=new Set(_barrilesBajos().map(x=>x.nombre)); const pres=getPresArray(b); const pr=pres[pi]; if(!pr) return; const m=S.mesas[curMesa]; const key='b_'+bi+'_'+pi; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:b.nombre+' '+pr.nombre,precio:pr.precio,precioOriginal:pr.precio,qty:1,tipo:'barril',barrilIdx:bi,ml:pr.ml,presentacion:pr.nombre,presIdx:pi}); save(); _aplicarPromociones(m); rComandaItems(); _avisarBarrilBajo(_ba); }
+function addL(li){ const l=S.latas[li]; if(_latasVivas()[li]&&_latasVivas()[li].stock<=0){ toast('Agotado: ya no queda '+l.nombre+' libre (hay en mesas)'); return; } const m=S.mesas[curMesa]; const key='l_'+li; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:l.nombre,precio:l.precio,precioOriginal:l.precio,qty:1,tipo:'lata',lataIdx:li}); save(); _aplicarPromociones(m); rComandaItems(); }
+function addSn(si){ const sn=S.snacks[si]; if(_snacksVivos()[si]&&_snacksVivos()[si].stock<=0){ toast('Agotado: ya no queda '+sn.nombre+' libre (hay en mesas)'); return; } const m=S.mesas[curMesa]; const key='sn_'+si; const ex=m.items.find(it=>it.key===key); if(ex) ex.qty++; else m.items.push({key,nombre:sn.nombre,precio:sn.precio,precioOriginal:sn.precio,qty:1,tipo:'snack',snackIdx:si}); save(); _aplicarPromociones(m); rComandaItems(); }
 // ════════════════════════════════════════
 // APLICACIÓN AUTOMÁTICA DE PROMOCIONES
 // ════════════════════════════════════════
@@ -2391,7 +2392,7 @@ function rComandaItems(){
     _ex.style.display=hay?'flex':'none';
     _ex.innerHTML=hay?`<button class="btn btn-gray" onclick="abrirSel('dividir')" style="flex:1;margin-top:0;font-size:12px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M12 3v7"/><path d="M12 10 6 20"/><path d="M12 10l6 10"/></svg>Dividir cuenta</button>`+(S.mesas.length>1?`<button class="btn btn-gray" onclick="abrirSel('mover')" style="flex:1;margin-top:0;font-size:12px">${icon('mezcla',13,'currentColor','vertical-align:-2px;margin-right:4px')}Pasar a otra mesa</button>`:''):'';
   }
-  if(!m.items||m.items.length===0){ cont.innerHTML='<p style="color:var(--text2);font-size:13px;padding:8px 0">Agrega productos arriba</p>'; document.getElementById('comanda-total').textContent='$0'; return; }
+  if(!m.items||m.items.length===0){ cont.innerHTML='<p style="color:var(--text2);font-size:13px;padding:8px 0">Agrega productos arriba</p>'; document.getElementById('comanda-total').textContent='$0'; _refrescarStockVivo(); return; }
   cont.innerHTML=m.items.map((it,i)=>{
     const promoTag = it.promoAplicada ? `<div style="font-size:10px;color:var(--green-light);font-weight:700;margin-top:2px">🏷️ ${it.promoAplicada}</div>` : '';
     if(it.tipo==='cata' && it.cataPendiente){
@@ -2407,6 +2408,7 @@ function rComandaItems(){
     return `<div class="item-row"><div class="item-name">${it.nombre}${promoTag}</div><div class="item-qty"><button class="qty-btn" onclick="chQty(${i},-1)">−</button><span class="qty-num">${it.qty}</span><button class="qty-btn" onclick="chQty(${i},1)">+</button></div><div class="item-sub">${fmt(it.precio*it.qty)}</div><button class="item-del" onclick="delItem(${i})">✕</button></div>`;
   }).join('');
   document.getElementById('comanda-total').textContent=fmt(mesaTot(m));
+  _refrescarStockVivo();
 }
 function chQty(i,d){ const m=S.mesas[curMesa]; m.items[i].qty+=d; if(m.items[i].qty<=0) m.items.splice(i,1); save(); _aplicarPromociones(m); rComandaItems(); }
 function delItem(i){ const m=S.mesas[curMesa]; m.items.splice(i,1); save(); _aplicarPromociones(m); rComandaItems(); }
@@ -2616,9 +2618,7 @@ function confirmarPago(){
     const esTarj = TARJETAS.includes(curMetodo);
     const totF = esTarj ? Math.round(tot*(1+rec/100)) : tot;
     const promosEnEstaVenta = [...new Set(itemsP.filter(it=>it.promoAplicada).map(it=>it.promoAplicada))];
-    const _bajosAntes=new Set(_barrilesBajos().map(b=>b.nombre));
     _descontarStock(itemsP);
-    _avisarBarrilBajo(_bajosAntes);
     S.ventas.push({
       hora, hora24, fecha:fechaHoy(), mesa:m.nombre, apodo:(m.apodo||undefined), dividida:(pagoParcial?true:undefined),
       items:[...itemsP], metodo:curMetodo,
@@ -2671,10 +2671,7 @@ function confirmarPago(){
     // Construir etiqueta de método para historial
     const metodosUsados = Object.keys(pagos).join('+');
     const promosEnEstaVentaMixta = [...new Set(itemsP.filter(it=>it.promoAplicada).map(it=>it.promoAplicada))];
-
-    const _bajosAntesM=new Set(_barrilesBajos().map(b=>b.nombre));
     _descontarStock(itemsP);
-    _avisarBarrilBajo(_bajosAntesM);
     S.ventas.push({
       hora, hora24, fecha:fechaHoy(), mesa:m.nombre, apodo:(m.apodo||undefined), dividida:(pagoParcial?true:undefined),
       items:[...itemsP],
@@ -2698,6 +2695,39 @@ function _avisarBarrilBajo(antes){
     const t=nuevos.map(b=>b.litros<=0?b.nombre+' se AGOTÓ':b.nombre+' casi vacío ('+b.litros.toFixed(1)+' L)').join(' · ');
     setTimeout(()=>toast('⚠ '+t+' — prepara el cambio de barril'),2700); }catch(e){}
 }
+// ════════════════════════════════════════
+// STOCK EN VIVO: lo que hay en mesas abiertas se muestra como ya consumido,
+// pero el stock real NO se toca hasta cobrar. Si quitas un producto de la mesa, vuelve solo.
+// ════════════════════════════════════════
+function _enMesas(){
+  const r={b:{},l:{},s:{}};
+  const sb=(i,L)=>{ r.b[i]=(r.b[i]||0)+L; };
+  (S.mesas||[]).forEach(m=>(m.items||[]).forEach(it=>{
+    const q=it.qty||0;
+    if(it.tipo==='barril') sb(it.barrilIdx,(it.ml/1000)*q);
+    if(it.tipo==='tabla'||(it.tipo==='cata'&&!it.cataPendiente)) (it.desgloseBarriles||[]).forEach(d=>sb(d.barrilIdx,(d.ml/1000)*q));
+    if(it.tipo==='lata') r.l[it.lataIdx]=(r.l[it.lataIdx]||0)+q;
+    if(it.tipo==='snack') r.s[it.snackIdx]=(r.s[it.snackIdx]||0)+q;
+    if(it.tipo==='radler'&&it.radlerBase){
+      if(it.radlerBase.tipo==='barril') sb(it.radlerBase.idx,((it.radlerMl||290)/1000)*q);
+      if(it.radlerBase.tipo==='lata') r.l[it.radlerBase.idx]=(r.l[it.radlerBase.idx]||0)+q;
+    }
+  }));
+  return r;
+}
+// Copias de solo lectura (mismo orden/índices que S.*) con el stock ya descontando lo que está en mesas
+function _bVivos(){ const em=_enMesas(); return (S.barriles||[]).map((b,i)=>Object.assign({},b,{litros:Math.max(0,b.litros-(em.b[i]||0)),enMesas:em.b[i]||0})); }
+function _latasVivas(){ const em=_enMesas(); return (S.latas||[]).map((l,i)=>Object.assign({},l,{stock:Math.max(0,l.stock-(em.l[i]||0)),enMesas:em.l[i]||0})); }
+function _snacksVivos(){ const em=_enMesas(); return (S.snacks||[]).map((x,i)=>Object.assign({},x,{stock:Math.max(0,x.stock-(em.s[i]||0)),enMesas:em.s[i]||0})); }
+// Refresca lo que se ve en vivo cada vez que cambia una mesa
+function _refrescarStockVivo(){
+  try{ renderAlertaBarriles(); }catch(e){}
+  try{ _bVivos().forEach((b,bi)=>{ const e=document.getElementById('bl-'+bi); if(e) e.innerHTML=_etiquetaBarril(b); }); }catch(e){}
+  try{ const pg=document.getElementById('page-stock'); if(pg&&pg.classList.contains('active')) rStock(); }catch(e){}
+  try{ const pd=document.getElementById('page-dashboard'); if(pd&&pd.classList.contains('active')) renderAlertaStock(); }catch(e){}
+}
+function _etiquetaBarril(b){ const bajo=b.litros<=_umbralBarril(); return `<span style="font-size:10px;${bajo?'color:var(--red-light);font-weight:800':'color:var(--text3)'}">${bajo?'¡Solo quedan ':''}${b.litros.toFixed(1)}L${bajo?'!':' disponibles'}</span>`; }
+
 function _descontarStock(items){
   items.forEach(it=>{
     if(it.tipo==='barril'){ const b=S.barriles[it.barrilIdx]; if(b) b.litros=Math.max(0,b.litros-(it.ml/1000)*it.qty); }
@@ -2830,7 +2860,7 @@ function rVentas(){
 function rStock(){
   try{ rPedido(); rIngresos(); }catch(e){ console.log('pedido error',e); }
   // Construye una tarjeta individual de producto
-  const tarjeta = (nombre, cur, max, esLitros, tipoIcono, ingreso)=>{
+  const tarjeta = (nombre, cur, max, esLitros, tipoIcono, ingreso, enMesas)=>{
     const p = max>0 ? (cur/max)*100 : 0;
     const nivel = nivelStock(p);
     const valorGrande = esLitros ? `${cur.toFixed(1)}L` : `${cur}`;
@@ -2847,6 +2877,7 @@ function rStock(){
       </div>
       <div class="stock-card-valor">${valorGrande}</div>
       <div class="stock-card-valor-sub">${valorSub}</div>
+      ${enMesas>0.001?`<div class="stock-card-valor-sub" style="color:var(--oro);margin-top:-6px">${esLitros?(Math.round(enMesas*10)/10)+' L':(Math.round(enMesas*10)/10)+' ud'} en mesas abiertas (aún sin cobrar)</div>`:''}
       ${ingreso?`<div class="stock-card-valor-sub" style="margin-top:2px">Ingresó ${_textoHace(ingreso)} · ${ingreso.slice(0,5)}</div>`:''}
       <div class="stock-card-bar-w"><div class="stock-card-bar" style="width:${p}%;background:${semColor(p)}"></div></div>
       <div class="stock-card-bottom">${tag}</div>
@@ -2858,23 +2889,23 @@ function rStock(){
     return items.map(it=>{
       const max = tipo==='barril' ? it.litrosMax : it.stockMax;
       const cur = tipo==='barril' ? it.litros : it.stock;
-      return tarjeta(it.nombre, cur, max, tipo==='barril', tipo, it.fechaIngreso);
+      return tarjeta(it.nombre, cur, max, tipo==='barril', tipo, it.fechaIngreso, it.enMesas);
     }).join('');
   };
 
-  document.getElementById('stock-barriles').innerHTML=rItems(S.barriles,'barril');
-  document.getElementById('stock-latas').innerHTML=rItems(S.latas,'lata');
-  document.getElementById('stock-snacks').innerHTML=rItems(S.snacks,'snack');
+  document.getElementById('stock-barriles').innerHTML=rItems(_bVivos(),'barril');
+  document.getElementById('stock-latas').innerHTML=rItems(_latasVivas(),'lata');
+  document.getElementById('stock-snacks').innerHTML=rItems(_snacksVivos(),'snack');
 
   // ── Sección "Necesitan atención" arriba de todo ──
   const atencion = [];
-  const revisar = (nombre, cur, max, esLitros, tipo)=>{
+  const revisar = (nombre, cur, max, esLitros, tipo, enMesas)=>{
     const p = max>0 ? (cur/max)*100 : 0;
-    if(p<=30) atencion.push({nombre, cur, max, esLitros, p, tipo});
+    if(p<=30) atencion.push({nombre, cur, max, esLitros, p, tipo, enMesas});
   };
-  S.barriles.forEach(b=>revisar(b.nombre, b.litros, b.litrosMax, true, 'barril'));
-  S.latas.forEach(l=>revisar(l.nombre, l.stock, l.stockMax, false, 'lata'));
-  S.snacks.forEach(sn=>revisar(sn.nombre, sn.stock, sn.stockMax, false, 'snack'));
+  _bVivos().forEach(b=>revisar(b.nombre, b.litros, b.litrosMax, true, 'barril', b.enMesas));
+  _latasVivas().forEach(l=>revisar(l.nombre, l.stock, l.stockMax, false, 'lata', l.enMesas));
+  _snacksVivos().forEach(sn=>revisar(sn.nombre, sn.stock, sn.stockMax, false, 'snack', sn.enMesas));
   atencion.sort((a,b)=>a.p-b.p); // los más críticos primero
 
   const cont = document.getElementById('stock-atencion');
@@ -2888,7 +2919,7 @@ function rStock(){
           Necesitan atención
         </span>
       </div>
-      <div class="stock-mosaico">${atencion.map(it=>tarjeta(it.nombre, it.cur, it.max, it.esLitros, it.tipo)).join('')}</div>
+      <div class="stock-mosaico">${atencion.map(it=>tarjeta(it.nombre, it.cur, it.max, it.esLitros, it.tipo, undefined, it.enMesas)).join('')}</div>
     </div>`;
   }
 }
@@ -4227,7 +4258,7 @@ let cataLitros=null;       // 1 o 2
 let cataJarraIdx=null;     // índice dentro de cataBarriles (0/1/2)
 
 function abrirCata(){
-  cataBarriles=S.barriles.map((b,i)=>({b,i})).filter(x=>x.b.litros>0);
+  cataBarriles=_bVivos().map((b,i)=>({b,i})).filter(x=>x.b.litros>0);
   cataSel=[];
   cataLitros=null; cataJarraIdx=null;
 
@@ -4358,6 +4389,7 @@ function completarCata(){
   const it=m.items.find(x=>x.key===completarCataKey);
   if(!it){ closeModal('modal-completar-cata'); return; }
 
+  const _ba=new Set(_barrilesBajos().map(b=>b.nombre));
   const mlJarra=it.cataLitros*1000;
   const snap=it.cataBarrilesSnap;
   // desglose: 180ml de cada barril + mlJarra del elegido para la jarra
@@ -4369,9 +4401,8 @@ function completarCata(){
   it.nombre=`Cata ${it.cataLitros}L (${snap.map(s=>s.nombre).join(' / ')}) + Jarra ${jarranombre}`;
   it.cataPendiente=false;
 
-  // Descontar stock ahora que está completa
-  _descontarStock([it]);
-  save(); _aplicarPromociones(m); rComandaItems();
+  // El stock real se descuenta al cobrar (una sola vez); mientras tanto cuenta como 'en mesas'
+  save(); _aplicarPromociones(m); rComandaItems(); _avisarBarrilBajo(_ba);
   closeModal('modal-completar-cata');
   toast(`Cata completada ✓ — Jarra ${it.cataLitros}L de ${jarranombre}`);
 }
@@ -4385,22 +4416,23 @@ function abrirRadler(){
   radlerBaseSeleccionada=null;
   let html='';
   // Barriles disponibles
-  const barrilesDisp=S.barriles.filter(b=>b.litros>0);
+  const _BVr=_bVivos(), _LVr=_latasVivas();
+  const barrilesDisp=_BVr.filter(b=>b.litros>0);
   if(barrilesDisp.length){
     html+='<p style="font-size:11px;font-weight:600;color:var(--oro);margin-bottom:6px">De barril</p>';
     barrilesDisp.forEach((b,_)=>{
-      const bi=S.barriles.indexOf(b);
+      const bi=_BVr.indexOf(b);
       html+=`<button class="prod-btn" id="radler-b-${bi}" onclick="radlerSeleccionarBase('barril',${bi})">
         <span>${b.nombre} <span style="font-size:10px;color:var(--text3)">${b.litros.toFixed(1)}L</span></span>
       </button>`;
     });
   }
   // Latas disponibles
-  const latasDisp=S.latas.filter(l=>l.stock>0);
+  const latasDisp=_LVr.filter(l=>l.stock>0);
   if(latasDisp.length){
     html+='<p style="font-size:11px;font-weight:600;color:var(--oro);margin:10px 0 6px">De lata</p>';
     latasDisp.forEach((l,_)=>{
-      const li=S.latas.indexOf(l);
+      const li=_LVr.indexOf(l);
       html+=`<button class="prod-btn" id="radler-l-${li}" onclick="radlerSeleccionarBase('lata',${li})">
         <span>${l.nombre} <span style="font-size:10px;color:var(--text3)">${l.stock} en stock</span></span>
       </button>`;
@@ -4427,8 +4459,9 @@ function addRadler(){
   if(tipo==='barril'){ const b=S.barriles[idx]; nombre=`Radler Alemán (${b.nombre})`; }
   else { const l=S.latas[idx]; nombre=`Radler Alemán (${l.nombre})`; }
   const m=S.mesas[curMesa];
+  const _ba=new Set(_barrilesBajos().map(x=>x.nombre));
   m.items.push({key:'radler_'+Date.now(),nombre,precio:RADLER_PRECIO,precioOriginal:RADLER_PRECIO,qty:1,tipo:'radler',radlerBase:{tipo,idx},radlerMl:RADLER_ML});
-  save(); _aplicarPromociones(m); rComandaItems();
+  save(); _aplicarPromociones(m); rComandaItems(); _avisarBarrilBajo(_ba);
   closeModal('modal-radler');
   toast('Radler agregado ✓');
 }

@@ -40,6 +40,20 @@ const $=id=>document.getElementById(id);
 let texto='';
 function pintar(reg){
   const S=JSON.parse(reg.datos), num=v=>Math.round((+v||0)*10)/10;
+  // Stock en vivo: descuenta lo que está en mesas abiertas (aún sin cobrar)
+  try{
+    const bL={},lU={},sU={}, ab=(i,L)=>{bL[i]=(bL[i]||0)+L};
+    (S.mesas||[]).forEach(m=>(m.items||[]).forEach(it=>{ const q=it.qty||0;
+      if(it.tipo==='barril') ab(it.barrilIdx,(it.ml/1000)*q);
+      if(it.tipo==='tabla'||(it.tipo==='cata'&&!it.cataPendiente)) (it.desgloseBarriles||[]).forEach(d=>ab(d.barrilIdx,(d.ml/1000)*q));
+      if(it.tipo==='lata') lU[it.lataIdx]=(lU[it.lataIdx]||0)+q;
+      if(it.tipo==='snack') sU[it.snackIdx]=(sU[it.snackIdx]||0)+q;
+      if(it.tipo==='radler'&&it.radlerBase){ if(it.radlerBase.tipo==='barril') ab(it.radlerBase.idx,((it.radlerMl||290)/1000)*q); if(it.radlerBase.tipo==='lata') lU[it.radlerBase.idx]=(lU[it.radlerBase.idx]||0)+q; }
+    }));
+    (S.barriles||[]).forEach((b,i)=>{ b.litros=Math.max(0,(+b.litros||0)-(bL[i]||0)); });
+    (S.latas||[]).forEach((l,i)=>{ l.stock=Math.max(0,(+l.stock||0)-(lU[i]||0)); });
+    (S.snacks||[]).forEach((x,i)=>{ x.stock=Math.max(0,(+x.stock||0)-(sU[i]||0)); });
+  }catch(e){}
   const cab='Último respaldo: '+(reg.fechaLegible||new Date(reg.fecha).toLocaleString('es-CO'));
   texto='STOCK DC BEER\n'+cab+'\n';
   const lista=$('lista'); lista.textContent='';
@@ -59,7 +73,7 @@ function pintar(reg){
   const uds=p=>[num(p.stock)+(p.stockMax?' de '+num(p.stockMax):'')+' und',false];
   grupo('Latas',S.latas,uds);
   grupo('Snacks',S.snacks,uds);
-  $('msg').textContent=cab+'. Lo vendido o ingresado después no aparece.';
+  $('msg').textContent=cab+'. Ya descuenta lo que está en mesas abiertas; lo cobrado o ingresado después no aparece.';
   $('panel').hidden=false;
 }
 try{
