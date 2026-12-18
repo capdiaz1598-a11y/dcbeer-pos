@@ -2221,7 +2221,7 @@ function rComandaProds(){
   let coch='<div class="prod-sec-title" style="display:flex;align-items:center;gap:6px">🍹 Cócteles</div>';
   const hayBase=BV.some(b=>b.litros>0)||LV.some(l=>l.stock>0);
   coch+=`<button class="prod-btn${hayBase?'':' agotado'}" onclick="${hayBase?'abrirRadler()':'void(0)'}" style="${hayBase?'background:rgba(200,170,106,.07);border:1px solid rgba(200,170,106,.3)':''}">
-    <span>Radler Alemán <span style="font-size:10px;color:var(--text2)">290ml cerveza + toronja</span></span>
+    <span>Radler Alemán <span style="font-size:10px;color:var(--text2)">180ml cerveza + 150ml toronja</span></span>
     <span class="precio">${fmt(15000)}</span>
   </button>`;
   document.getElementById('prod-cocteles').innerHTML=`<div class="prod-sec">${coch}</div>`;
@@ -4453,7 +4453,7 @@ function radlerSeleccionarBase(tipo,idx){
 function addRadler(){
   if(!radlerBaseSeleccionada){ toast('Elige la base de cerveza'); return; }
   const {tipo,idx}=radlerBaseSeleccionada;
-  const RADLER_ML=290;
+  const RADLER_ML=180;
   const RADLER_PRECIO=S.radler?S.radler.precio:15000;
   let nombre='Radler Alemán';
   if(tipo==='barril'){ const b=S.barriles[idx]; nombre=`Radler Alemán (${b.nombre})`; }
