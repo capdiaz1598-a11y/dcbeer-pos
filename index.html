@@ -2902,9 +2902,14 @@ function rStock(){
 
   // ── Sección "Necesitan atención" arriba de todo ──
   const atencion = [];
+  // Solo productos ACTIVOS (con existencias > 0) que ya están por acabarse; los agotados no se listan aquí.
+  // Barriles: mismo umbral que la alerta del Dashboard (por defecto 7 L, se ajusta en Configuración).
+  // Latas y snacks: 30% o menos de su stock máximo.
   const revisar = (nombre, cur, max, esLitros, tipo, enMesas)=>{
     const p = max>0 ? (cur/max)*100 : 0;
-    if(p<=30) atencion.push({nombre, cur, max, esLitros, p, tipo, enMesas});
+    const activo = esLitros ? cur>0.05 : cur>0;
+    const bajo = tipo==='barril' ? cur<=_umbralBarril() : p<=30;
+    if(activo && bajo) atencion.push({nombre, cur, max, esLitros, p, tipo, enMesas});
   };
   _bVivos().forEach(b=>revisar(b.nombre, b.litros, b.litrosMax, true, 'barril', b.enMesas));
   _latasVivas().forEach(l=>revisar(l.nombre, l.stock, l.stockMax, false, 'lata', l.enMesas));
