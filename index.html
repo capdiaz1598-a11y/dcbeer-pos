@@ -2886,9 +2886,12 @@ function rStock(){
 
   const rItems=(items,tipo)=>{
     if(items.length===0) return '<p style="color:var(--text2);font-size:13px;grid-column:1/-1">Sin productos.</p>';
-    return items.map(it=>{
+    // Primero lo que tiene stock; lo agotado (0) al final. Dentro de cada grupo se respeta el orden original.
+    const _cur = it => tipo==='barril' ? it.litros : it.stock;
+    const ordenados = items.slice().sort((a,b)=>((_cur(b)>0)?1:0)-((_cur(a)>0)?1:0));
+    return ordenados.map(it=>{
       const max = tipo==='barril' ? it.litrosMax : it.stockMax;
-      const cur = tipo==='barril' ? it.litros : it.stock;
+      const cur = _cur(it);
       return tarjeta(it.nombre, cur, max, tipo==='barril', tipo, it.fechaIngreso, it.enMesas);
     }).join('');
   };
